@@ -36,7 +36,7 @@ Abaixo estão os registros visuais do aplicativo populado demonstrando o isolame
 #### Comparativo de Contas Isoladas
 | Conta `MOT-01` — Rota Pendente (`PENDING`) | Conta `MOT-02` — Coleta Concluída (`COMPLETED`) |
 | :---: | :---: |
-| ![Print MOT-01 Pendente](assets/print-mot01-pendente.png) | ![Print MOT-02 Concluído](assets/print-mot02-completo.png) |
+| ![Print MOT-01 Pendente](assets/print-MOT01-pendente.png) | ![Print MOT-02 Concluído](assets/print-MOT02-completo.png) |
 
 --------------------------------------------------------------------------------
 
