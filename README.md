@@ -19,12 +19,26 @@ O aplicativo é desenvolvido com React Native e Expo, utilizando TypeScript para
 
 --------------------------------------------------------------------------------
 
-## Protótipos de Tela
+## Protótipos de Tela e Capturas do App
 A interface foi projetada especificamente para uso em trânsito, focando em botões amplos, alto contraste e facilidade de leitura para os motoristas. O fluxo de navegação completo foi prototipado no Figma.
-*   **Link público para o Figma:**  [Acesse o Protótipo do ReciclaRota Mobile no Figma](https://www.figma.com/design/yxRpxcZeoEDDvUYFYYDNit/mapa-de-telas?node-id=0-1&t=xys5leVoCki4fqHF-1)
+*   **Link público para o Figma:**  [Acesse o Protótipo do ReciclaRota Mobile no Figma](https://www.figma.com/design/yxRpxcZeoEDDvUYFYYDNit/mapa-de-telas?node-id=0-1&t=GHQnpvW171uJcdcd-1)
 💡  **Fluxo de Navegação:**  O protótipo demonstra o percurso completo do operador desde a autenticação, seleção de rota, visualização do mapa interativo com pontos de coleta e fluxo de preenchimento offline do formulário de coletas.
+
 ### Mapa de Telas
 Caso queira conferir a exportação estática de todas as telas unificadas em um fluxo:
+
+![Mapa de Telas do ReciclaRota](assets/mapa_de_telas_reciclarota.png)
+
+### 📸 Card de Destaques e Telas em Execução (`MOT-01` Pendente vs. `MOT-02` Concluído)
+Abaixo estão os registros visuais do aplicativo populado demonstrando o isolamento de estado entre contas: **`MOT-01`** com os pontos em aberto (**`PENDING`**) e **`MOT-02`** com coleta registrada (**`COMPLETED`**).
+
+#### Card de Destaques
+![Card de Destaques ReciclaRota](assets/card-destaques.png)
+
+#### Comparativo de Contas Isoladas
+| Conta `MOT-01` — Rota Pendente (`PENDING`) | Conta `MOT-02` — Coleta Concluída (`COMPLETED`) |
+| :---: | :---: |
+| ![Print MOT-01 Pendente](assets/print-mot01-pendente.png) | ![Print MOT-02 Concluído](assets/print-mot02-completo.png) |
 
 --------------------------------------------------------------------------------
 
