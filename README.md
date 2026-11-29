@@ -21,7 +21,7 @@ O aplicativo é desenvolvido com React Native e Expo, utilizando TypeScript para
 
 ## Protótipos de Tela
 A interface foi projetada especificamente para uso em trânsito, focando em botões amplos, alto contraste e facilidade de leitura para os motoristas. O fluxo de navegação completo foi prototipado no Figma.
-*   **Link público para o Figma:**  [Acesse o Protótipo do ReciclaRota Mobile no Figma](https://www.figma.com/file/COLE_AQUI_SEU_LINK_PUBLICO_DO_FIGMA)
+*   **Link público para o Figma:**  [Acesse o Protótipo do ReciclaRota Mobile no Figma](https://www.figma.com/design/yxRpxcZeoEDDvUYFYYDNit/mapa-de-telas?node-id=0-1&t=xys5leVoCki4fqHF-1)
 💡  **Fluxo de Navegação:**  O protótipo demonstra o percurso completo do operador desde a autenticação, seleção de rota, visualização do mapa interativo com pontos de coleta e fluxo de preenchimento offline do formulário de coletas.
 ### Mapa de Telas
 Caso queira conferir a exportação estática de todas as telas unificadas em um fluxo:
