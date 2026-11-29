@@ -156,7 +156,7 @@ O cronograma do projeto está organizado em 5 Sprints quinzenais ao longo de 10 
 
 ## Atualizações desde o último checkpoint
 ### 🎥 Demonstração em Vídeo
-* **Vídeo de Defesa da Implementação (até 7 min):** `INSIRA_AQUI_O_LINK_DO_SEU_VIDEO_FINAL` *(Hospedado no YouTube, Google Drive ou Vimeo com acesso público / não listado, sem exigir login).* 
+* **Vídeo de Defesa da Implementação (até 7 min):(https://youtu.be/ci4I6wbaxUg)*(Hospedado no YouTube, Google Drive ou Vimeo com acesso público / não listado, sem exigir login).* 
 * **Vídeo anterior (Navegação de até 1 min):**
 *  [Assista ao vídeo de demonstração navegando por todas as telas do aplicativo](https://youtu.be/stNuHHzunqM)
 ### 🛠️ Recursos dos Módulos Anteriores Aplicados
