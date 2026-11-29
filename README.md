@@ -32,8 +32,6 @@ Caso queira conferir a exportação estática de todas as telas unificadas em um
 ### 📸 Card de Destaques e Telas em Execução (`MOT-01` Pendente vs. `MOT-02` Concluído)
 Abaixo estão os registros visuais do aplicativo populado demonstrando o isolamento de estado entre contas: **`MOT-01`** com os pontos em aberto (**`PENDING`**) e **`MOT-02`** com coleta registrada (**`COMPLETED`**).
 
-#### Card de Destaques
-![Card de Destaques ReciclaRota](assets/card-destaques.png)
 
 #### Comparativo de Contas Isoladas
 | Conta `MOT-01` — Rota Pendente (`PENDING`) | Conta `MOT-02` — Coleta Concluída (`COMPLETED`) |
