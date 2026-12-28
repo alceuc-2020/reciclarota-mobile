@@ -9,29 +9,66 @@ import {
 	View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { collectionRepository } from '../database/collectionRepository';
 import { useRouteStore } from '../states/useRouteStore';
 
 export default function CollectionScreen() {
 	const router = useRouter();
-	const { id } = useLocalSearchParams<{ id?: string | string[] }>();
+	const { id, name } = useLocalSearchParams<{
+		id?: string | string[];
+		name?: string | string[];
+	}>();
 	const pointId = Array.isArray(id) ? id[0] : id;
+	const paramName = Array.isArray(name) ? name[0] : name;
 
 	const activeRoute = useRouteStore((state) => state.activeRoute);
 	const currentDriverCode = useRouteStore((state) => state.currentDriverCode);
 	const updatePointStatus = useRouteStore((state) => state.updatePointStatus);
 
-	const point = activeRoute?.points.find((p) => String(p.id) === String(pointId));
+	const storePoint = activeRoute?.points.find(
+		(p) => String(p.id) === String(pointId)
+	);
 
+	const [pointName, setPointName] = useState<string>(
+		storePoint?.name ? String(storePoint.name) : paramName ?? ''
+	);
 	const [weight, setWeight] = useState<number>(
-		typeof point?.weightKg === 'number' && point.weightKg > 0 ? point.weightKg : 45
+		typeof storePoint?.weightKg === 'number' && storePoint.weightKg > 0
+			? storePoint.weightKg
+			: 45
 	);
 	const [error, setError] = useState('');
+	const [saving, setSaving] = useState(false);
 
 	useEffect(() => {
-		if (typeof point?.weightKg === 'number' && point.weightKg > 0) {
-			setWeight(point.weightKg);
+		let isMounted = true;
+
+		async function loadPointFromDatabase() {
+			if (!currentDriverCode || !pointId) return;
+
+			try {
+				const records = await collectionRepository.findByDriver(currentDriverCode);
+				const found = records.find(
+					(record) => String(record.point_id) === String(pointId)
+				);
+
+				if (found && isMounted) {
+					setPointName(found.point_name);
+					if (found.weight_kg > 0) {
+						setWeight(found.weight_kg);
+					}
+				}
+			} catch (err) {
+				console.error('Erro ao buscar ponto no SQLite:', err);
+			}
 		}
-	}, [point?.weightKg]);
+
+		loadPointFromDatabase();
+
+		return () => {
+			isMounted = false;
+		};
+	}, [currentDriverCode, pointId]);
 
 	const showAlert = (title: string, mensagem: string) => {
 		if (Platform.OS === 'web') {
@@ -51,7 +88,7 @@ export default function CollectionScreen() {
 		setWeight((prev) => (prev > 5 ? prev - 5 : 0));
 	};
 
-	const handleConfirm = () => {
+	const handleConfirm = async () => {
 		if (!currentDriverCode) {
 			const mensagem = 'Nenhum motorista autenticado. Faça login novamente.';
 			setError(mensagem);
@@ -59,7 +96,7 @@ export default function CollectionScreen() {
 			return;
 		}
 
-		if (!pointId || !point) {
+		if (!pointId) {
 			const mensagem = 'Ponto de coleta não encontrado na rota ativa.';
 			setError(mensagem);
 			showAlert('Erro', mensagem);
@@ -73,27 +110,43 @@ export default function CollectionScreen() {
 			return;
 		}
 
-		setError('');
-		updatePointStatus(String(point.id), 'COMPLETED', weight);
+		try {
+			setSaving(true);
+			setError('');
 
-		showAlert(
-			'Sucesso!',
-			`Coleta do ponto #${point.id} (${weight} kg) registrada offline para ${currentDriverCode}.`,
-		);
+			await collectionRepository.updateCollection(
+				currentDriverCode,
+				String(pointId),
+				'COMPLETED',
+				weight
+			);
 
-		if (router.canGoBack()) {
-			router.back();
-		} else {
-			router.replace('/routes');
+			updatePointStatus(String(pointId), 'COMPLETED', weight);
+
+			showAlert(
+				'Sucesso!',
+				`Coleta do ponto #${pointId} (${weight} kg) salva no SQLite para ${currentDriverCode}.`
+			);
+
+			if (router.canGoBack()) {
+				router.back();
+			} else {
+				router.replace('/routes');
+			}
+		} catch (err) {
+			console.error('Erro ao salvar coleta no SQLite:', err);
+			const mensagem = 'Não foi possível salvar a coleta no banco de dados local.';
+			setError(mensagem);
+			showAlert('Erro', mensagem);
+		} finally {
+			setSaving(false);
 		}
 	};
 
 	return (
 		<View style={styles.container}>
 			<Text style={styles.title}>Registrar coleta</Text>
-			{point?.name ? (
-				<Text style={styles.pointName}>{String(point.name)}</Text>
-			) : null}
+			{pointName ? <Text style={styles.pointName}>{pointName}</Text> : null}
 			<Text style={styles.label}>Informe o peso coletado</Text>
 
 			<View style={styles.stepperContainer}>
@@ -101,6 +154,7 @@ export default function CollectionScreen() {
 					style={styles.stepButton}
 					onPress={handleDecrease}
 					accessibilityLabel="Diminuir peso"
+					disabled={saving}
 				>
 					<Text style={styles.stepButtonText}>−</Text>
 				</TouchableOpacity>
@@ -116,6 +170,7 @@ export default function CollectionScreen() {
 						}}
 						keyboardType="numeric"
 						accessibilityLabel="Peso em quilogramas"
+						editable={!saving}
 					/>
 					<Text style={styles.unitText}>kg</Text>
 				</View>
@@ -124,6 +179,7 @@ export default function CollectionScreen() {
 					style={styles.stepButton}
 					onPress={handleIncrease}
 					accessibilityLabel="Aumentar peso"
+					disabled={saving}
 				>
 					<Text style={styles.stepButtonText}>+</Text>
 				</TouchableOpacity>
@@ -142,6 +198,7 @@ export default function CollectionScreen() {
 								setError('');
 								setWeight(preset);
 							}}
+							disabled={saving}
 						>
 							<Text
 								style={[styles.presetText, isActive && styles.presetTextActive]}
@@ -153,8 +210,14 @@ export default function CollectionScreen() {
 				})}
 			</View>
 
-			<TouchableOpacity style={styles.button} onPress={handleConfirm}>
-				<Text style={styles.buttonText}>Confirmar coleta</Text>
+			<TouchableOpacity
+				style={[styles.button, saving && styles.buttonDisabled]}
+				onPress={handleConfirm}
+				disabled={saving}
+			>
+				<Text style={styles.buttonText}>
+					{saving ? 'Salvando...' : 'Confirmar coleta'}
+				</Text>
 			</TouchableOpacity>
 		</View>
 	);
@@ -272,6 +335,9 @@ const styles = StyleSheet.create({
 		padding: 16,
 		borderRadius: 8,
 		alignItems: 'center',
+	},
+	buttonDisabled: {
+		opacity: 0.7,
 	},
 	buttonText: {
 		color: '#ffffff',

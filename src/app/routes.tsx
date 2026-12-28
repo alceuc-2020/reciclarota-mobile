@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useCallback, useState } from 'react';
 import {
+	ActivityIndicator,
 	Alert,
 	FlatList,
 	Platform,
@@ -8,43 +9,74 @@ import {
 	TouchableOpacity,
 	View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { PointCard } from '../components/PointCard';
-import { MOCK_POINTS } from '../mocks/routesData';
-import { useRouteStore } from '../states/useRouteStore';
+import {
+	collectionRepository,
+	CollectionRecord,
+} from '../database/collectionRepository';
+import { CollectionPoint, useRouteStore } from '../states/useRouteStore';
 
 export default function RoutesScreen() {
 	const router = useRouter();
-	const activeRoute = useRouteStore((state) => state.activeRoute);
+	const currentDriverCode = useRouteStore((state) => state.currentDriverCode);
 	const setActiveRoute = useRouteStore((state) => state.setActiveRoute);
 	const clearRoute = useRouteStore((state) => state.clearRoute);
 	const logout = useRouteStore((state) => state.logout);
-	const currentDriverCode = useRouteStore((state) => state.currentDriverCode);
 
-	// Inicializa os pontos em aberto e zerados quando não houver rota salva
-	useEffect(() => {
-		if (!activeRoute) {
-			setActiveRoute({
-				points: MOCK_POINTS.map((point) => ({
-					...point,
-					id: String(point.id),
-					status: 'PENDING',
-					weightKg: 0,
-				})),
-			});
+	const [points, setPoints] = useState<CollectionPoint[]>([]);
+	const [loading, setLoading] = useState<boolean>(true);
+
+	const loadRoutesFromDatabase = useCallback(async () => {
+		if (!currentDriverCode) {
+			setPoints([]);
+			setLoading(false);
+			return;
 		}
-	}, [activeRoute, setActiveRoute]);
 
-	const executeReset = () => {
-		clearRoute();
-		setActiveRoute({
-			points: MOCK_POINTS.map((point) => ({
-				...point,
-				id: String(point.id),
-				status: 'PENDING',
-				weightKg: 0,
-			})),
-		});
+		try {
+			setLoading(true);
+			// Garante tabela criada e 20 pontos iniciais para MOT-01 e MOT-02
+			await collectionRepository.seedDefaultDrivers();
+			// Caso seja outro código autorizado (ex: REC-102), garante a rota no SQLite
+			await collectionRepository.seedDriverRoute(currentDriverCode);
+
+			const records = await collectionRepository.findByDriver(currentDriverCode);
+			const mappedPoints: CollectionPoint[] = records.map(
+				(record: CollectionRecord) => ({
+					id: String(record.point_id),
+					name: record.point_name,
+					status: record.status,
+					weightKg: record.weight_kg,
+				})
+			);
+
+			setPoints(mappedPoints);
+			setActiveRoute({ points: mappedPoints });
+		} catch (error) {
+			console.error('Erro ao carregar pontos do SQLite:', error);
+		} finally {
+			setLoading(false);
+		}
+	}, [currentDriverCode, setActiveRoute]);
+
+	// Recarrega do SQLite sempre que a tela entrar em foco (incluindo retorno de collection.tsx)
+	useFocusEffect(
+		useCallback(() => {
+			loadRoutesFromDatabase();
+		}, [loadRoutesFromDatabase])
+	);
+
+	const executeReset = async () => {
+		if (!currentDriverCode) return;
+
+		try {
+			await collectionRepository.resetDriverDay(currentDriverCode);
+			clearRoute();
+			await loadRoutesFromDatabase();
+		} catch (error) {
+			console.error('Erro ao resetar rota no SQLite:', error);
+		}
 	};
 
 	const handleResetDay = () => {
@@ -74,8 +106,6 @@ export default function RoutesScreen() {
 		}
 	};
 
-	const points = activeRoute?.points ?? [];
-
 	return (
 		<View style={styles.container}>
 			<View style={styles.headerRow}>
@@ -97,26 +127,36 @@ export default function RoutesScreen() {
 				</View>
 			</View>
 
-			<FlatList
-				data={points}
-				extraData={points}
-				keyExtractor={(point) => String(point.id)}
-				renderItem={({ item }) => (
-					<PointCard
-						item={item as any}
-						onPress={() =>
-							router.push({
-								pathname: '/collection',
-								params: { id: String(item.id) },
-							})
-						}
-					/>
-				)}
-				contentContainerStyle={points.length === 0 ? styles.emptyList : undefined}
-				ListEmptyComponent={
-					<Text style={styles.empty}>Nenhum ponto de coleta encontrado.</Text>
-				}
-			/>
+			{loading && points.length === 0 ? (
+				<View style={styles.loadingContainer}>
+					<ActivityIndicator size="large" color="#16a34a" />
+					<Text style={styles.loadingText}>Carregando pontos do SQLite...</Text>
+				</View>
+			) : (
+				<FlatList
+					data={points}
+					extraData={points}
+					keyExtractor={(point) => String(point.id)}
+					renderItem={({ item }) => (
+						<PointCard
+							item={item as any}
+							onPress={() =>
+								router.push({
+									pathname: '/collection',
+									params: {
+										id: String(item.id),
+										name: item.name ? String(item.name) : '',
+									},
+								})
+							}
+						/>
+					)}
+					contentContainerStyle={points.length === 0 ? styles.emptyList : undefined}
+					ListEmptyComponent={
+						<Text style={styles.empty}>Nenhum ponto de coleta encontrado.</Text>
+					}
+				/>
+			)}
 		</View>
 	);
 }
@@ -173,6 +213,16 @@ const styles = StyleSheet.create({
 		color: '#374151',
 		fontSize: 13,
 		fontWeight: 'bold',
+	},
+	loadingContainer: {
+		flex: 1,
+		justifyContent: 'center',
+		alignItems: 'center',
+		gap: 12,
+	},
+	loadingText: {
+		color: '#4b5563',
+		fontSize: 14,
 	},
 	emptyList: {
 		flexGrow: 1,
