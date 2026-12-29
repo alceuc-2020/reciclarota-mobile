@@ -1,4 +1,5 @@
-import { db } from './sqliteDatabase';
+import { Platform } from 'react-native';
+import { getDatabase } from './sqliteDatabase';
 
 export type CollectionStatus = 'PENDING' | 'COMPLETED';
 
@@ -71,9 +72,52 @@ const DEFAULT_ROUTES_BY_DRIVER: Record<string, SeedPoint[]> = {
   'MOT-02': MOT_02_DEFAULT_POINTS,
 };
 
+const WEB_STORAGE_KEY = 'reciclarota_collections_v1';
+let webMemoryFallback: CollectionRecord[] = [];
+
+function readWebRecords(): CollectionRecord[] {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(WEB_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parsed;
+        }
+      }
+      return [];
+    }
+  } catch {
+    // Fallback em memória caso localStorage esteja bloqueado
+  }
+  return [...webMemoryFallback];
+}
+
+function writeWebRecords(records: CollectionRecord[]): void {
+  webMemoryFallback = [...records];
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(WEB_STORAGE_KEY, JSON.stringify(records));
+    }
+  } catch {
+    // Ignora erro de cota/bloqueio do localStorage
+  }
+}
+
 export class CollectionRepository {
-  // Garante a criação da tabela na primeira execução
+  // Garante a criação da tabela na primeira execução (nativo) ou inicializa storage (Web)
   async up(): Promise<void> {
+    if (Platform.OS === 'web') {
+      const current = readWebRecords();
+      if (current.length === 0) {
+        writeWebRecords([]);
+      }
+      return;
+    }
+
+    const db = await getDatabase();
+    if (!db) return;
+
     await db.execAsync(`
       PRAGMA journal_mode = WAL;
       CREATE TABLE IF NOT EXISTS collections (
@@ -90,12 +134,30 @@ export class CollectionRepository {
 
   // Remove a tabela caso precise recriar do zero
   async down(): Promise<void> {
+    if (Platform.OS === 'web') {
+      writeWebRecords([]);
+      return;
+    }
+
+    const db = await getDatabase();
+    if (!db) return;
+
     await db.execAsync(`DROP TABLE IF EXISTS collections;`);
   }
 
   // Busca todos os pontos de coleta isolados de um motorista em ordem numérica (1 a 20)
   async findByDriver(driverCode: string): Promise<CollectionRecord[]> {
     const normalized = driverCode.trim().toUpperCase();
+
+    if (Platform.OS === 'web') {
+      return readWebRecords()
+        .filter((r) => r.driver_code === normalized)
+        .sort((a, b) => Number(a.point_id) - Number(b.point_id));
+    }
+
+    const db = await getDatabase();
+    if (!db) return [];
+
     return await db.getAllAsync<CollectionRecord>(
       'SELECT * FROM collections WHERE driver_code = ? ORDER BY CAST(point_id AS INTEGER) ASC',
       normalized
@@ -105,6 +167,14 @@ export class CollectionRepository {
   // Retorna quantos registros existem no banco para o motorista
   async countByDriver(driverCode: string): Promise<number> {
     const normalized = driverCode.trim().toUpperCase();
+
+    if (Platform.OS === 'web') {
+      return readWebRecords().filter((r) => r.driver_code === normalized).length;
+    }
+
+    const db = await getDatabase();
+    if (!db) return 0;
+
     const row = await db.getFirstAsync<{ total: number }>(
       'SELECT COUNT(*) as total FROM collections WHERE driver_code = ?',
       normalized
@@ -120,6 +190,35 @@ export class CollectionRepository {
     const normalized = driverCode.trim().toUpperCase();
     const pointsToSeed =
       points ?? DEFAULT_ROUTES_BY_DRIVER[normalized] ?? MOT_01_DEFAULT_POINTS;
+
+    if (Platform.OS === 'web') {
+      const records = readWebRecords();
+      let nextId =
+        records.reduce((max, item) => Math.max(max, item.id ?? 0), 0) + 1;
+
+      for (const point of pointsToSeed) {
+        const pointId = String(point.id);
+        const exists = records.some(
+          (r) => r.driver_code === normalized && r.point_id === pointId
+        );
+        if (!exists) {
+          records.push({
+            id: nextId++,
+            driver_code: normalized,
+            point_id: pointId,
+            point_name: point.name,
+            status: point.status ?? 'PENDING',
+            weight_kg: point.weightKg ?? 0,
+          });
+        }
+      }
+
+      writeWebRecords(records);
+      return;
+    }
+
+    const db = await getDatabase();
+    if (!db) return;
 
     await db.withTransactionAsync(async () => {
       for (const point of pointsToSeed) {
@@ -151,6 +250,21 @@ export class CollectionRepository {
     weightKg: number
   ): Promise<void> {
     const normalized = driverCode.trim().toUpperCase();
+    const targetId = String(pointId);
+
+    if (Platform.OS === 'web') {
+      const records = readWebRecords().map((r) =>
+        r.driver_code === normalized && r.point_id === targetId
+          ? { ...r, status, weight_kg: weightKg }
+          : r
+      );
+      writeWebRecords(records);
+      return;
+    }
+
+    const db = await getDatabase();
+    if (!db) return;
+
     await db.runAsync(
       `UPDATE collections
        SET status = ?, weight_kg = ?
@@ -158,13 +272,27 @@ export class CollectionRepository {
       status,
       weightKg,
       normalized,
-      String(pointId)
+      targetId
     );
   }
 
   // Botão "Novo Dia": zera apenas os pontos do motorista logado
   async resetDriverDay(driverCode: string): Promise<void> {
     const normalized = driverCode.trim().toUpperCase();
+
+    if (Platform.OS === 'web') {
+      const records = readWebRecords().map((r) =>
+        r.driver_code === normalized
+          ? { ...r, status: 'PENDING' as CollectionStatus, weight_kg: 0 }
+          : r
+      );
+      writeWebRecords(records);
+      return;
+    }
+
+    const db = await getDatabase();
+    if (!db) return;
+
     await db.runAsync(
       `UPDATE collections
        SET status = 'PENDING', weight_kg = 0
